@@ -24,6 +24,8 @@ sig
   type store
 
   val empty    : store
+  (* set and remove leave the store unchanged when the slot already holds a
+     component of a newer generation, i.e. when the handle is stale. *)
   val set      : store -> entity -> component -> store
   val get      : store -> entity -> component option   (* exact id+gen match *)
   val remove   : store -> entity -> store

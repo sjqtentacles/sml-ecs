@@ -50,15 +50,18 @@ struct
   type entity = {id: int, gen: int}
   type component = C.t
   (* keyed by slot id, ordered ascending; carries the generation so a stale
-     handle (wrong gen) cannot read a newer occupant's component *)
+     handle (wrong gen) cannot read, overwrite or remove a newer occupant's
+     component *)
   type store = (entity * component) list
 
   val empty = []
 
-  fun set store (eid as {id, ...} : entity) comp =
+  fun set store (eid as {id, gen} : entity) comp =
     let fun upd [] = [(eid, comp)]
           | upd ((e : entity, c) :: rest) =
-              if #id e = id then (eid, comp) :: rest
+              if #id e = id then
+                (* a newer generation owns the slot: ignore the stale write *)
+                if #gen e > gen then (e, c) :: rest else (eid, comp) :: rest
               else if #id e < id then (e, c) :: upd rest
               else (eid, comp) :: (e, c) :: rest
     in upd store end
@@ -68,8 +71,9 @@ struct
         SOME (e, c) => if #gen e = gen then SOME c else NONE
       | NONE => NONE
 
-  fun remove store ({id, ...} : entity) =
-    List.filter (fn (e : entity, _) => #id e <> id) store
+  (* also drops a leftover of an older generation, which must be dead *)
+  fun remove store ({id, gen} : entity) =
+    List.filter (fn (e : entity, _) => #id e <> id orelse #gen e > gen) store
 
   fun has store ({id, gen} : entity) =
     List.exists (fn (e : entity, _) => #id e = id andalso #gen e = gen) store

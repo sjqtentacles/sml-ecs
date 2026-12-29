@@ -75,7 +75,28 @@ struct
         Harness.check "fresh handle reads its value" (IntStore.has store e0b);
         Harness.check "stale handle does NOT read new occupant's value"
           (case IntStore.get store e0 of NONE => true | SOME _ => false);
-        Harness.check "stale handle has = false" (not (IntStore.has store e0))
+        Harness.check "stale handle has = false" (not (IntStore.has store e0));
+
+        Harness.section "stale handle cannot write or remove";
+        Harness.check "stale remove keeps the live component"
+          (IntStore.get (IntStore.remove store e0) e0b = SOME 777);
+        Harness.check "stale set keeps the live component"
+          (IntStore.get (IntStore.set store e0 5) e0b = SOME 777);
+        Harness.check "stale set stores nothing for the stale handle"
+          (not (IntStore.has (IntStore.set store e0 5) e0));
+        Harness.check "live set still overwrites"
+          (IntStore.get (IntStore.set store e0b 5) e0b = SOME 5);
+        Harness.check "live remove still removes"
+          (not (IntStore.has (IntStore.remove store e0b) e0b));
+        let
+          (* e0 destroyed without purging the store, slot reused *)
+          val leftover = IntStore.set IntStore.empty e0 1
+        in
+          Harness.check "live set replaces an unpurged leftover"
+            (IntStore.toList (IntStore.set leftover e0b 2) = [(e0b, 2)]);
+          Harness.check "live remove clears an unpurged leftover"
+            (List.null (IntStore.toList (IntStore.remove leftover e0b)))
+        end
       end;
 
       Harness.section "query2 / joinWith";
